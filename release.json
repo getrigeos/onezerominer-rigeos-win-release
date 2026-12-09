@@ -1,0 +1,25 @@
+{
+  "miner": "onezerominer",
+  "version": "1.8.7",
+  "repo": "getrigeos/onezerominer-rigeos-win-release",
+  "coins": [
+    "PEARL",
+    "PRL",
+    "QUAN",
+    "QTC",
+    "NOID",
+    "DNX",
+    "XEL",
+    "CPAY",
+    "QBC",
+    "ZIL"
+  ],
+  "upstream": {
+    "repo": "OneZeroMiner/onezerominer",
+    "tag": "v1.8.7",
+    "url": "https://github.com/OneZeroMiner/onezerominer/releases/download/v1.8.7/onezerominer-win64-1.8.7.zip",
+    "sha256": "f3fea2c2a369376d573e8559b50b3a5b6ca23afcd2561115392bd7804c7c5720",
+    "exe": "onezerominer-win64-1.8.7\\onezerominer.exe",
+    "includes": []
+  }
+}

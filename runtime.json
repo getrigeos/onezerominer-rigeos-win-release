@@ -1,0 +1,53 @@
+{
+  "hooks": {
+    "config": "R-config.wsf",
+    "run": "R-run.wsf",
+    "stats": "R-stats.wsf"
+  },
+  "devices_kind": "gpu",
+  "algorithms": {
+    "PEARL": "pearlhash",
+    "PRL": "pearlhash",
+    "QUAN": "quantus",
+    "QTC": "quantus",
+    "NOID": "poseidon2b",
+    "DNX": "dynex",
+    "XEL": "xelishashv3",
+    "CPAY": "cryptix_ox8",
+    "QBC": "qhash",
+    "ZIL": "zilliqa"
+  },
+  "algorithm_aliases": {
+    "pearl": "pearlhash",
+    "prl": "pearlhash",
+    "quan": "quantus",
+    "qtc": "quantus",
+    "noid": "poseidon2b",
+    "parano1d": "poseidon2b",
+    "dnx": "dynex",
+    "xel": "xelishashv3",
+    "xelis": "xelishashv3",
+    "cryptix": "cryptix_ox8",
+    "qbc": "qhash",
+    "zil": "zilliqa"
+  },
+  "pool_format": "literal",
+  "tls": false,
+  "wire_login": "wallet",
+  "failover": "native",
+  "reserved_prefixes": [
+    "--api-host",
+    "--api-port",
+    "--api-disable",
+    "--api-control",
+    "--cclk",
+    "--coff",
+    "--mclk",
+    "--moff",
+    "--fan",
+    "--pl",
+    "--core-delay",
+    "--help",
+    "--version"
+  ]
+}

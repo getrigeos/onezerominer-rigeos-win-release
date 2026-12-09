@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-run: attach the per-run loopback API host/port to the prepared arguments.
+var request = readRequest();
+var state = request.state || {};
+var api = request.api || {};
+var args = (state.args || []).slice(0);
+
+if (api.host) {
+    args.push("--api-host", String(api.host));
+}
+if (api.port) {
+    args.push("--api-port", String(api.port));
+}
+
+reply({args: args});
+]]></script>
+</job>

@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-config: translate a RigeOS flight into OneZeroMiner arguments.
+// Extra arguments are always forwarded verbatim; if an extra argument explicitly
+// supplies a flag (e.g. --algo, --pool, --wallet, --worker, --pass, --devices),
+// this script avoids emitting a duplicate default so future miner flags keep working.
+var request = readRequest();
+var flight = request.flight || {};
+var extra = flight.extra_args || [];
+
+function hasFlag(list, names) {
+    for (var i = 0; i < list.length; i++) {
+        var token = String(list[i] || "");
+        for (var j = 0; j < names.length; j++) {
+            var n = names[j];
+            if (token === n || token.indexOf(n + "=") === 0) return true;
+        }
+    }
+    return false;
+}
+
+function formatPool(url, forceTls) {
+    var s = String(url || "").replace(/^\s+|\s+$/g, "");
+    if (!s) return "";
+    if (/^[a-zA-Z][a-zA-Z0-9+.\-]*:\/\//.test(s)) return s;
+    return forceTls ? ("stratum+ssl://" + s) : s;
+}
+
+var args = [];
+
+if (!hasFlag(extra, ["-a", "--algo"]) && flight.algorithm) {
+    args.push("--algo", String(flight.algorithm));
+}
+
+if (!hasFlag(extra, ["-o", "--pool"])) {
+    var rawPools = flight.pools || [];
+    var pools = [];
+    var forceTls = (flight.pool_tls === true);
+    for (var i = 0; i < rawPools.length; i++) {
+        var p = formatPool(rawPools[i], forceTls);
+        if (p) pools.push(p);
+    }
+    if (pools.length > 0) {
+        args.push("--pool", pools.join(","));
+    }
+}
+
+var login = String(flight.login || "");
+if (!hasFlag(extra, ["-w", "--wallet"]) && login) {
+    args.push("--wallet", login);
+}
+
+var hasEmbeddedWorker = (login.indexOf(".") >= 0 || login.indexOf("/") >= 0);
+if (!hasFlag(extra, ["--worker"]) && flight.worker && !hasEmbeddedWorker) {
+    args.push("--worker", String(flight.worker));
+}
+
+if (!hasFlag(extra, ["-p", "--pass"]) && flight.password !== undefined && flight.password !== null && String(flight.password) !== "") {
+    args.push("--pass", String(flight.password));
+}
+
+if (!hasFlag(extra, ["-d", "--devices"]) && flight.devices && flight.devices !== "all") {
+    args.push("--devices", String(flight.devices));
+}
+
+var backends = flight.backends || {};
+if (backends.cuda === false && backends.opencl === true && !hasFlag(extra, ["--disable-nvidia"])) {
+    args.push("--disable-nvidia");
+}
+
+for (var e = 0; e < extra.length; e++) {
+    args.push(String(extra[e]));
+}
+
+reply({
+    args: args,
+    algorithm: String(flight.algorithm || "")
+});
+]]></script>
+</job>

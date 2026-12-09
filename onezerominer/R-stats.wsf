@@ -1,0 +1,117 @@
+<?xml version="1.0"?>
+<job>
+<script language="JScript" src="vendor/json3.js"/>
+<script language="JScript" src="R-io.js"/>
+<script language="JScript"><![CDATA[
+// R-stats: read live hashrate and shares from OneZeroMiner's local HTTP API.
+// Never reports temperatures or fans (RigeOS Win Client reads its own sensors).
+var request = readRequest();
+var state = request.state || {};
+var api = request.api || {};
+
+function isRate(v) {
+    return typeof v === "number" && isFinite(v) && v >= 0;
+}
+
+function isCount(v) {
+    return typeof v === "number" && isFinite(v) && v >= 0 && Math.floor(v) === v;
+}
+
+function isArray(v) {
+    return Object.prototype.toString.call(v) === "[object Array]";
+}
+
+function parseBusNumber(v) {
+    if (isCount(v)) return v;
+    if (typeof v === "string") {
+        var m = /^(?:[0-9a-fA-F]{4}:)?([0-9a-fA-F]{1,2}):[0-9a-fA-F]{2}\.[0-9a-fA-F]$/.exec(v);
+        if (m) return parseInt(m[1], 16);
+        if (/^\d+$/.test(v)) return parseInt(v, 10);
+    }
+    return null;
+}
+
+function readApiStats() {
+    if (!api.host || !api.port) return {};
+
+    var http = new ActiveXObject("WinHttp.WinHttpRequest.5.1");
+    http.Open("GET", "http://" + api.host + ":" + api.port + "/", false);
+    http.SetProxy(1);
+    http.Option(6) = false;
+    http.SetTimeouts(500, 500, 500, 1500);
+    http.Send();
+    if (http.Status !== 200) return {};
+
+    var data = JSON.parse(http.ResponseText);
+    if (!data || typeof data !== "object") return {};
+
+    var algos = isArray(data.algos) ? data.algos : [];
+    var algo0 = algos.length > 0 && algos[0] && typeof algos[0] === "object" ? algos[0] : null;
+    if (!algo0) return {};
+
+    var stats = {};
+    if (isRate(algo0.total_hashrate)) {
+        stats.total_hashrate_khs = algo0.total_hashrate / 1000;
+    }
+
+    if (isCount(algo0.total_accepted_shares)) stats.accepted_shares = algo0.total_accepted_shares;
+    if (isCount(algo0.total_rejected_shares)) stats.rejected_shares = algo0.total_rejected_shares;
+    if (isCount(algo0.total_invalid_shares)) stats.invalid_shares = algo0.total_invalid_shares;
+    if (isCount(algo0.total_stale_shares)) stats.stale_shares = algo0.total_stale_shares;
+
+    if (typeof algo0.pool_connected === "boolean") {
+        stats.pool_connected = algo0.pool_connected;
+    } else if (typeof algo0.connected === "boolean") {
+        stats.pool_connected = algo0.connected;
+    } else if (algo0.pool && typeof algo0.pool === "object" && typeof algo0.pool.connected === "boolean") {
+        stats.pool_connected = algo0.pool.connected;
+    } else if (typeof algo0.pool === "string" && algo0.pool.length > 0 && (isRate(algo0.total_hashrate) && algo0.total_hashrate > 0 || (isCount(algo0.total_accepted_shares) && algo0.total_accepted_shares > 0))) {
+        stats.pool_connected = true;
+    }
+
+    if (typeof data.version === "string" && data.version.length > 0) {
+        stats.version = data.version;
+    }
+    if (typeof algo0.name === "string" && algo0.name.length > 0) {
+        stats.algorithm = algo0.name;
+    } else if (state.algorithm) {
+        stats.algorithm = state.algorithm;
+    }
+
+    var rawDevices = isArray(data.devices) ? data.devices : [];
+    var rates = isArray(algo0.hashrates) ? algo0.hashrates : [];
+    var accList = isArray(algo0.accepted_shares) ? algo0.accepted_shares : [];
+    var rejList = isArray(algo0.rejected_shares) ? algo0.rejected_shares : [];
+    var invList = isArray(algo0.invalid_shares) ? algo0.invalid_shares : [];
+    var count = Math.max(rawDevices.length, rates.length);
+    if (count > 0) {
+        var devices = [];
+        for (var i = 0; i < count; i++) {
+            var src = i < rawDevices.length && rawDevices[i] && typeof rawDevices[i] === "object" ? rawDevices[i] : {};
+            var dev = {index: isCount(src.id) ? src.id : i};
+            if (typeof src.pci_bus_id === "string" && src.pci_bus_id.length > 0) {
+                dev.pci_bus_id = src.pci_bus_id;
+            }
+            var busNum = parseBusNumber(src.bus_id);
+            if (busNum !== null) dev.bus_number = busNum;
+            if (i < rates.length && isRate(rates[i])) dev.hashrate_khs = rates[i] / 1000;
+            if (i < accList.length && isCount(accList[i])) dev.accepted_shares = accList[i];
+            if (i < rejList.length && isCount(rejList[i])) dev.rejected_shares = rejList[i];
+            if (i < invList.length && isCount(invList[i])) dev.invalid_shares = invList[i];
+            devices.push(dev);
+        }
+        if (devices.length > 0) stats.devices = devices;
+    }
+
+    return stats;
+}
+
+var result = {};
+try {
+    result = readApiStats();
+} catch (e) {
+    result = {};
+}
+reply(result);
+]]></script>
+</job>
