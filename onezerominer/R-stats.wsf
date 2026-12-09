@@ -59,7 +59,9 @@ function readApiStats() {
     if (isCount(algo0.total_invalid_shares)) stats.invalid_shares = algo0.total_invalid_shares;
     if (isCount(algo0.total_stale_shares)) stats.stale_shares = algo0.total_stale_shares;
 
-    if (typeof algo0.pool_connected === "boolean") {
+    if (typeof algo0.pool_status === "string" && algo0.pool_status.length > 0) {
+        stats.pool_connected = (algo0.pool_status.toLowerCase() === "connected");
+    } else if (typeof algo0.pool_connected === "boolean") {
         stats.pool_connected = algo0.pool_connected;
     } else if (typeof algo0.connected === "boolean") {
         stats.pool_connected = algo0.connected;
@@ -80,9 +82,9 @@ function readApiStats() {
 
     var rawDevices = isArray(data.devices) ? data.devices : [];
     var rates = isArray(algo0.hashrates) ? algo0.hashrates : [];
-    var accList = isArray(algo0.accepted_shares) ? algo0.accepted_shares : [];
-    var rejList = isArray(algo0.rejected_shares) ? algo0.rejected_shares : [];
-    var invList = isArray(algo0.invalid_shares) ? algo0.invalid_shares : [];
+    var accList = isArray(algo0.devices_accepted_shares) ? algo0.devices_accepted_shares : (isArray(algo0.accepted_shares) ? algo0.accepted_shares : []);
+    var rejList = isArray(algo0.devices_rejected_shares) ? algo0.devices_rejected_shares : (isArray(algo0.rejected_shares) ? algo0.rejected_shares : []);
+    var invList = isArray(algo0.devices_invalid_shares) ? algo0.devices_invalid_shares : (isArray(algo0.invalid_shares) ? algo0.invalid_shares : []);
     var count = Math.max(rawDevices.length, rates.length);
     if (count > 0) {
         var devices = [];
