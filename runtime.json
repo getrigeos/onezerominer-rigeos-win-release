@@ -35,6 +35,27 @@
   "tls": false,
   "wire_login": "wallet",
   "failover": "native",
+  "reserved_args": {
+    "client": [
+      "--api-host",
+      "--api-port",
+      "--api-disable",
+      "--api-control"
+    ],
+    "overclock": [
+      "--cclk",
+      "--coff",
+      "--mclk",
+      "--moff",
+      "--fan",
+      "--pl",
+      "--core-delay"
+    ],
+    "info": [
+      "--help",
+      "--version"
+    ]
+  },
   "reserved_prefixes": [
     "--api-host",
     "--api-port",
@@ -49,5 +70,33 @@
     "--core-delay",
     "--help",
     "--version"
-  ]
+  ],
+  "business_args": {
+    "algorithm": [
+      "-a",
+      "--algo"
+    ],
+    "pools": [
+      "-o",
+      "--pool"
+    ],
+    "login": [
+      "-w",
+      "--wallet"
+    ],
+    "worker": [
+      "--worker"
+    ],
+    "password": [
+      "-p",
+      "--pass"
+    ],
+    "devices": [
+      "-d",
+      "--devices"
+    ],
+    "backends": [
+      "--disable-nvidia"
+    ]
+  }
 }

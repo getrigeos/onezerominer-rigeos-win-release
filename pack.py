@@ -10,15 +10,30 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
-from typing import Optional
+from typing import Optional, Tuple
 import urllib.request
 import zipfile
 
 HERE = Path(__file__).resolve().parent
 RELEASE = json.loads((HERE / "release.json").read_text(encoding="utf-8"))
+
+
+# release.json 的 version 可带 -rN 后缀（同一官方版本的 R-script 修订，如 2.22.5-r1）。
+# SDK 的 pack 只接受官方版本 + --revision N，这里拆开；官方版本仍须与 upstream.tag 一致。
+REVISION_RE = re.compile(r"^(.+)-r([1-9][0-9]*)$")
+
+
+def package_version() -> Tuple[str, int]:
+    m = REVISION_RE.match(RELEASE["version"])
+    base, revision = (m.group(1), int(m.group(2))) if m else (RELEASE["version"], 0)
+    tag = RELEASE["upstream"]["tag"]
+    if base != (tag[1:] if tag.startswith("v") else tag):
+        sys.exit(f"release.json version {RELEASE['version']} does not match upstream tag {tag}")
+    return base, revision
 
 
 def sha256_file(path: Path) -> str:
@@ -59,7 +74,7 @@ def main() -> None:
                      help="Path to rigeos-win-miner-sdk checkout (SDK >= 1.1.0)")
     cli.add_argument("--output", type=Path, default=HERE / "dist", help="Output directory for wrapped ZIP")
     cli.add_argument("--upstream", type=Path, help="Local copy of official onezerominer-win64-X.zip")
-    cli.add_argument("--revision", type=int, default=0, help="R-script revision N for -rN suffix (0 for initial)")
+    cli.add_argument("--revision", type=int, help="R-script revision N for -rN suffix (default: from release.json version)")
     cli.add_argument("--verify", type=Path, help="Verify an existing wrapped ZIP instead of packing")
     cli.add_argument("--public-url", help="Anonymous GitHub Release URL to download back and verify")
     opt = cli.parse_args()
@@ -67,6 +82,10 @@ def main() -> None:
     sdk_tool = opt.sdk / "tools" / "rigeos_pack.py"
     if not sdk_tool.is_file():
         sys.exit(f"rigeos_pack.py not found at {sdk_tool}; pass --sdk <rigeos-win-miner-sdk>")
+
+    base_version, revision = package_version()
+    if opt.revision is not None and opt.revision != revision:
+        sys.exit(f"--revision {opt.revision} conflicts with release.json version {RELEASE['version']}")
 
     upstream = RELEASE["upstream"]
     if opt.verify:
@@ -79,8 +98,7 @@ def main() -> None:
         return
 
     source = ensure_upstream(opt.upstream, opt.output)
-    version = RELEASE["version"] + (f"-r{opt.revision}" if opt.revision > 0 else "")
-    wrapped_zip = opt.output / f"{RELEASE['miner']}-rigeos-win-{version}.zip"
+    wrapped_zip = opt.output / f"{RELEASE['miner']}-rigeos-win-{RELEASE['version']}.zip"
 
     with tempfile.TemporaryDirectory(prefix="onezero-norm-") as tmp:
         norm_zip = Path(tmp) / source.name
@@ -91,7 +109,7 @@ def main() -> None:
             "--official", str(norm_zip),
             "--official-exe", norm_exe,
             "--miner", RELEASE["miner"],
-            "--version", RELEASE["version"],
+            "--version", base_version,
             "--scripts", str(HERE / "onezerominer"),
             "--runtime", str(HERE / "runtime.json"),
             "--repo", RELEASE["repo"],
@@ -101,8 +119,8 @@ def main() -> None:
             cmd += ["--coin", coin]
         for inc in upstream.get("includes", []):
             cmd += ["--include", inc.replace("\\", "/")]
-        if opt.revision > 0:
-            cmd += ["--revision", str(opt.revision)]
+        if revision > 0:
+            cmd += ["--revision", str(revision)]
         subprocess.run(cmd, check=True)
 
     # Final verification directly against the untouched official ZIP.

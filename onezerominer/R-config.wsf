@@ -3,10 +3,11 @@
 <script language="JScript" src="vendor/json3.js"/>
 <script language="JScript" src="R-io.js"/>
 <script language="JScript"><![CDATA[
-// R-config: translate a RigeOS flight into OneZeroMiner arguments.
-// Extra arguments are always forwarded verbatim; if an extra argument explicitly
-// supplies a flag (e.g. --algo, --pool, --wallet, --worker, --pass, --devices),
-// this script avoids emitting a duplicate default so future miner flags keep working.
+// R-config：把 RigeOS 飞行表翻译成 OneZeroMiner 参数。
+// 额外参数（flight.extra_args）始终原样、按原顺序追加在最后。
+// 用户写了就不生成：额外参数里出现 runtime.json business_args 某一组的任一参数
+// （精确名或 名=值），本脚本就不再生成该组；两处名单必须保持完全一致。
+// 业务参数只来自飞行表字段，本脚本不暗中注入或改写。
 var request = readRequest();
 var flight = request.flight || {};
 var extra = flight.extra_args || [];
@@ -53,8 +54,22 @@ if (!hasFlag(extra, ["-w", "--wallet"]) && login) {
     args.push("--wallet", login);
 }
 
-var hasEmbeddedWorker = (login.indexOf(".") >= 0 || login.indexOf("/") >= 0);
-if (!hasFlag(extra, ["--worker"]) && flight.worker && !hasEmbeddedWorker) {
+// worker 规则（与 runtime.json business_args.worker 一致）：
+// - 新客户端会下发布尔值 flight.worker_in_login：
+//   true  表示飞行表钱包模板已含 worker（login = 钱包.worker），只发 login；
+//   false 表示 login 就是钱包本身，flight.worker 非空才单独发送，为空就不发。
+// - 旧客户端没有该字段：完全保持旧行为，login 含 "." 或 "/" 时视为自带 worker。
+var workerInLogin = flight.worker_in_login;
+var sendWorker;
+if (workerInLogin === true) {
+    sendWorker = false;
+} else if (workerInLogin === false) {
+    sendWorker = !!flight.worker;
+} else {
+    var hasEmbeddedWorker = (login.indexOf(".") >= 0 || login.indexOf("/") >= 0);
+    sendWorker = !!flight.worker && !hasEmbeddedWorker;
+}
+if (!hasFlag(extra, ["--worker"]) && sendWorker) {
     args.push("--worker", String(flight.worker));
 }
 
